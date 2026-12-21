@@ -12,9 +12,10 @@
 | 写入鉴权 | 所有 POST/DELETE 要求服务端生成的 CSRF token（`secrets.compare_digest`） |
 | 内容安全 | 严格 CSP：`default-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'`，JS 独立文件，无内联脚本；`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` |
 | 密钥处理 | 输入的密钥只存在控制台进程内存，仅通过子进程环境变量注入；**不写配置文件、不写日志、不出现在审计记录里**；关闭控制台即消失 |
-| 配置写入 | 只允许 `EDITABLE` 白名单字段；`confirmations`、`risk_check`、`base_urls`、`keys`、`codex_bin` 等安全敏感字段不可改；顶层行级更新保留其他表与注释；先写临时文件再原子替换，并保留 `.toml.bak` |
+| 配置写入 | 顶层只允许 `EDITABLE` 白名单字段；`confirmations`、`risk_check`、`keys`、`codex_bin` 等安全敏感字段不可改；`[base_urls]` 通过专用接口按厂商白名单更新（`/api/base-url` 或完成向导），行级更新保留其他表与注释并做 TOML 往返校验；先写临时文件再原子替换，并保留 `.toml.bak` |
+| 自定义端点 | 沿用上游 `config.check_base_url`：仅 http/https、URL 内禁止凭据、非本机明文 http 拒绝；测试连接时通过 `FREEFALL_<VENDOR>_BASE_URL` 仅注入子进程环境，不提前写盘 |
 | 子进程 | 固定命令白名单，无 shell、无任意命令执行；`--private` 名称正则校验并沿用上游拒绝列表（如 `WindowsTerminal`、`ApplicationFrameHost`） |
-| 资源上限 | 请求体 ≤ 64 KB、任务文本 ≤ 2000 字符、密钥 ≤ 512 字符、同时仅 1 个活跃任务、最多 20 条运行记录、10 分钟过期清理、最多 200 条审计 |
+| 资源上限 | 请求体 ≤ 64 KB、任务文本 ≤ 2000 字符、密钥 ≤ 512 字符、接口地址 ≤ 512 字符、同时仅 1 个活跃任务、最多 20 条运行记录、10 分钟过期清理、最多 200 条审计 |
 | 依赖 | 只用 Python 标准库；不新增第三方依赖，不改动上游固定依赖与 MSI 哈希锁 |
 
 ## 已知限制

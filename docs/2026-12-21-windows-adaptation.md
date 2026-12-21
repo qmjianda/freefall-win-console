@@ -53,7 +53,7 @@
 | `tools/freefall_console.py` | 标准库 HTTP 服务（127.0.0.1），复用 `freefall.cli` 的 `models/doctor/replay/run/serve`；Host/Origin 校验、CSRF、严格 CSP、命令与配置白名单、资源上限、审计；配置顶层行级更新保留表与注释，原子写入并留 `.bak`；依赖自检。 |
 | `tools/console/index.html`、`app.js` | 单页界面：推荐模型卡片、公开模型目录（搜索/排序/单模型测试）、planner/decider/STT、会话密钥、进程选择、brain 与任务运行、运行历史、doctor/replay 输出、依赖缺失引导。 |
 | `tools/启动控制台.cmd`、`tools/install-console.ps1` | 双击启动；可选创建开始菜单/桌面快捷方式（无需管理员权限）。 |
-| `tools/smoke_test.py` | 无第三方依赖的 38 项验证脚本。 |
+| `tools/smoke_test.py` | 无第三方依赖的 50 项验证脚本。 |
 | `tests/test_config_windows_path.py`、`tests/test_windows_console.py` | pytest 用例。 |
 | `.github/workflows/console.yml` | Windows + Ubuntu CI，遵循上游 workflow 策略（pinned actions、只读权限、job 超时）。 |
 | `docs/WINDOWS_CONSOLE.md`、`SECURITY-CONSOLE.md`、`NOTICE.md`、`CHANGELOG.md` | 使用、安全边界、衍生许可声明与变更记录。 |
@@ -74,7 +74,7 @@
 - **2 局部实测**：
   - `PYTHONPATH=src python -m freefall.cli --version` → `freefall 0.3.0`（修改 docstring 后无 SyntaxWarning）。
   - 修改 docstring 前 `%APPDATA%\Freefall` 触发 `SyntaxWarning: invalid escape sequence '\F'`，已用 `\\F` 修正。
-  - `python tools/smoke_test.py`：**38 项检查全部通过**。在初版 16 项（路径优先级、旧路径回退、CWD 末尾、白名单写入、密钥不写盘、安全字段拒绝、备份、overview、内置基准、首页、CSRF 403、密钥注入子进程、模型离线降级、应用列表）基础上，商业级加固新增 17 项：TOML 表/注释保真、格式与数值校验、bool 不作 int、不可信 Host 403、跨源写入 403、外部 JS 与严格 CSP、5 类非法运行参数 400、diagnostics/audit、空密钥拒绝；1.1.0 新手向导新增 5 项：方案列表、演示方案应用、推荐方案应用、密钥仅内存、未知方案拒绝。脚本只用标准库，可在干净 Windows 上直接运行。
+  - `python tools/smoke_test.py`：**50 项检查全部通过**。在初版 16 项（路径优先级、旧路径回退、CWD 末尾、白名单写入、密钥不写盘、安全字段拒绝、备份、overview、内置基准、首页、CSRF 403、密钥注入子进程、模型离线降级、应用列表）基础上，商业级加固新增 17 项：TOML 表/注释保真、格式与数值校验、bool 不作 int、不可信 Host 403、跨源写入 403、外部 JS 与严格 CSP、5 类非法运行参数 400、diagnostics/audit、空密钥拒绝；1.1.0 新手向导新增 5 项：方案列表、演示方案应用、推荐方案应用、密钥仅内存、未知方案拒绝；1.2.0 重设计+自定义端点新增 12 项：设计 token 与新字段、密钥映射回退、`[base_urls]` 表级保真、DeepSeek/OpenCode/自定义方案、会话 URL+密钥内存注入、明文 http 与 URL 凭据拒绝、模型 ID 必填、自定义方案应用与密钥不落盘、OpenCode Zen 应用、恢复默认地址。脚本只用标准库，可在干净 Windows 上直接运行。
   - `python scripts/ci/gate.py workflows` → `workflows: ok`（新增 CI 满足上游 workflow 策略）。
   - 新增 `tests/test_config_windows_path.py` 与 `tests/test_windows_console.py` 供有 pytest 的环境使用；当前机器没有 pytest，故以无依赖 smoke 脚本执行等价验证。
 - **3 集成验证**：**未做**。需要真实 Windows 桌面、可访问的模型服务与有效密钥，才能验证端到端运行、Live 模式与 MSI 安装。

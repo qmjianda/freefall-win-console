@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import collections
 import importlib.util
+import ipaddress
 import json
 import os
 import re
@@ -42,7 +43,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 INDEX = Path(__file__).resolve().parent / "console" / "index.html"
@@ -50,11 +51,47 @@ INDEX = Path(__file__).resolve().parent / "console" / "index.html"
 MAX_BODY = 65536
 MAX_TEXT = 2000
 MAX_KEY = 512
+MAX_URL = 512
 MAX_RUNS = 20
 RUN_TTL_S = 600
 TOP_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*=")
+TABLE_KEY = re.compile(r"""^(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_-]+))\s*=""")
 PRIVATE_NAME = re.compile(r"^[A-Za-z0-9_.\- ]{1,120}$")
 SPECIAL_SPECS = frozenset({"local", "off", "whisper-local"})
+MODEL_ID = re.compile(r"^[A-Za-z0-9_./:+\-]{1,160}$")
+
+# Mirrors upstream freefall.config.DEFAULT_KEY_ENVS / DEFAULT_BASE_URLS so the
+# console can manage keys and endpoints even before upstream deps are installed.
+FALLBACK_KEY_ENVS: dict[str, list[str]] = {
+    "openai": ["OPENAI_API_KEY"],
+    "anthropic": ["ANTHROPIC_API_KEY", "CLAUDE_API_KEY"],
+    "gemini": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+    "openrouter": ["OPENROUTER_API_KEY"],
+    "deepseek": ["DEEPSEEK_API_KEY"],
+    "vercel": ["AI_GATEWAY_API_KEY"],
+    "openai-compatible": ["OPENAI_COMPATIBLE_API_KEY"],
+    "ollama": ["OLLAMA_API_KEY"],
+    "deepgram": ["DEEPGRAM_API_KEY"],
+    "typesafe": ["TYPESAFE_API_KEY"],
+    "dashscope": ["DASHSCOPE_API_KEY"],
+    "dexter": ["FREEFALL_DEXTER_KEY"],
+}
+FALLBACK_BASE_URLS: dict[str, str] = {
+    "openai": "https://api.openai.com/v1",
+    "anthropic": "https://api.anthropic.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "deepseek": "https://api.deepseek.com",
+    "vercel": "https://ai-gateway.vercel.sh/v1",
+    "ollama": "http://localhost:11434/v1",
+    "lmstudio": "http://localhost:1234/v1",
+    "vllm": "http://localhost:8000/v1",
+    "openai-compatible": "http://localhost:8000/v1",
+    "whisper-local": "http://127.0.0.1:8178/v1",
+}
+BASE_URL_VENDORS = frozenset(
+    {"openai", "openai-compatible", "deepseek", "anthropic", "gemini", "ollama", "lmstudio", "vllm"}
+)
 
 # Fields the dashboard is allowed to write. Safety-sensitive fields
 # (confirmations, risk_check, codex_bin, base_urls, keys, ...) are deliberately
@@ -171,6 +208,70 @@ QUICKSTART_PLANS = [
         "cost": "按量计费，通常有免费额度",
     },
     {
+        "id": "deepseek",
+        "title": "我已有 DeepSeek 订阅",
+        "badge": "已支持",
+        "summary": "用 DeepSeek 官方接口，原生视觉模型 deepseek-flash 可读取屏幕；不需要中转",
+        "vendor": "deepseek",
+        "key_env": "DEEPSEEK_API_KEY",
+        "signup": "https://platform.deepseek.com/api_keys",
+        "provider": "deepseek:deepseek-flash",
+        "decider": "local",
+        "privacy": "屏幕画面与指令会发给 DeepSeek；安全检查在本机完成",
+        "cost": "按订阅/余额计费，deepseek-flash 支持读图",
+        "custom_url": True,
+        "model_input": True,
+        "model_default": "deepseek-flash",
+        "base_url_default": "https://api.deepseek.com",
+        "base_url_optional": True,
+        "protocol_note": "DeepSeek 走 /chat/completions。留空接口地址即使用官方默认 https://api.deepseek.com。",
+    },
+    {
+        "id": "opencode",
+        "title": "我已有 OpenCode 订阅（Zen / Inference）",
+        "badge": "已支持",
+        "summary": "用 OpenCode 网关的模型，支持 Zen 与 Inference 两种入口，填一个密钥即可",
+        "vendor": "openai",
+        "key_env": "OPENAI_API_KEY",
+        "signup": "https://opencode.ai/docs/zen",
+        "provider": "openai:gpt-5.5",
+        "decider": "local",
+        "privacy": "屏幕画面与指令会发给 OpenCode 网关（按所选模型转发到上游厂商）",
+        "cost": "按 OpenCode 订阅或余额计费",
+        "custom_url": True,
+        "model_input": True,
+        "model_default": "gpt-5.5",
+        "base_url_default": "https://opencode.ai/zen/v1",
+        "base_url_optional": False,
+        "opencode_flavor": True,
+        "protocol_note": (
+            "OpenCode 的 GPT 系列走 /responses 接口，已自动匹配；若要用 /chat/completions 的开源模型，"
+            "请选下方的「自定义 URL」方案。模型 ID 可在 OpenCode 控制台的模型目录里核对。"
+        ),
+    },
+    {
+        "id": "custom",
+        "title": "自定义 URL + API Key（任意兼容服务）",
+        "badge": "进阶",
+        "summary": "自建 vLLM / LM Studio / 中转网关 / 其他订阅，填接口地址、模型 ID 和密钥",
+        "vendor": "openai-compatible",
+        "key_env": "OPENAI_COMPATIBLE_API_KEY",
+        "signup": "",
+        "provider": "openai-compatible:my-model",
+        "decider": "local",
+        "privacy": "画面与密钥会发给你填写的接口地址；非本机 http 地址会被拒绝，除非显式允许",
+        "cost": "取决于你自己的服务或订阅",
+        "custom_url": True,
+        "model_input": True,
+        "model_default": "",
+        "base_url_default": "http://localhost:8000/v1",
+        "base_url_optional": False,
+        "protocol_note": (
+            "需兼容 OpenAI /chat/completions 且支持图像输入与流式输出。接口地址写入配置文件，"
+            "API Key 只保存在本会话内存，不落盘。"
+        ),
+    },
+    {
         "id": "local",
         "title": "完全在本机运行，不联网、不花钱",
         "badge": "隐私优先",
@@ -201,12 +302,36 @@ PLAN_BY_ID = {p["id"]: p for p in QUICKSTART_PLANS}
 
 
 def _key_envs() -> dict[str, list[str]]:
+    """Upstream's vendor -> env-name map, with a local mirror as fallback.
+
+    The console runs on a clean Windows Python that may not have upstream
+    installed yet; key entry must still work (and upstream's own loader uses
+    these exact variable names once dependencies are installed).
+    """
+    envs = {k: list(v) for k, v in FALLBACK_KEY_ENVS.items()}
     try:
+        if str(SRC) not in sys.path:
+            sys.path.insert(0, str(SRC))
         from freefall.config import DEFAULT_KEY_ENVS
 
-        return DEFAULT_KEY_ENVS
-    except Exception:  # pragma: no cover - in-tree package must import
-        return {}
+        for vendor, names in DEFAULT_KEY_ENVS.items():
+            envs[vendor] = list(names)
+    except Exception:  # pragma: no cover - stdlib-only fallback above
+        pass
+    return envs
+
+
+def _base_urls() -> dict[str, str]:
+    urls = dict(FALLBACK_BASE_URLS)
+    try:
+        if str(SRC) not in sys.path:
+            sys.path.insert(0, str(SRC))
+        from freefall.config import DEFAULT_BASE_URLS
+
+        urls.update(DEFAULT_BASE_URLS)
+    except Exception:  # pragma: no cover
+        pass
+    return urls
 
 
 def user_config_path() -> Path:
@@ -314,17 +439,106 @@ def update_toml_text(text: str, values: dict[str, Any]) -> str:
     return result
 
 
-def save_config(values: dict[str, Any], path: Path | None = None) -> tuple[bool, str]:
-    """Atomically merge whitelisted fields, preserving a .bak of the previous file."""
-    cleaned, error = validate_editable(values)
-    if error:
-        return False, error
-    target = path or user_config_path()
+def _is_loopback(host: str) -> bool:
+    name = host.strip("[]").lower().rstrip(".")
+    if name == "localhost":
+        return True
+    try:
+        ip = ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback
+
+
+def validate_base_url(raw: str, allow_blank: bool = False) -> tuple[str, str]:
+    """Return (clean_url, error). Mirrors upstream config.check_base_url."""
+    url = str(raw).strip().rstrip("/")
+    if not url:
+        return ("", "") if allow_blank else ("接口地址不能为空")
+    if len(url) > MAX_URL or any(ord(c) < 32 for c in url):
+        return "", "接口地址包含非法字符或过长"
+    try:
+        parts = urlsplit(url)
+        _ = parts.port
+        host = parts.hostname
+    except ValueError:
+        return "", "接口地址不是有效的 URL"
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        return "", "接口地址不能包含账号或密码"
+    if parts.scheme not in ("http", "https") or not host:
+        return "", "接口地址必须以 http:// 或 https:// 开头"
+    cleartext_ok = os.environ.get("FREEFALL_ALLOW_CLEARTEXT_BASE_URL") == "1"
+    if parts.scheme == "http" and not _is_loopback(host) and not cleartext_ok:
+        return "", "非本机地址必须使用 https://，否则密钥和屏幕画面会明文传输"
+    return url, ""
+
+
+def validate_model_id(raw: str) -> tuple[str, str]:
+    model = str(raw).strip()
+    if not model or not MODEL_ID.fullmatch(model):
+        return "", "模型 ID 只能包含字母、数字、下划线、点、斜杠、冒号、加号或连字符"
+    return model, ""
+
+
+def _toml_key(key: str) -> str:
+    return key if re.fullmatch(r"[A-Za-z0-9_-]+", key) else json.dumps(key, ensure_ascii=False)
+
+
+def update_toml_table(text: str, section: str, values: dict[str, str | None]) -> str:
+    """Line-level update of one TOML table, preserving comments and other tables."""
+    lines = text.splitlines()
+    header = f"[{section}]"
+    start = next((i for i, line in enumerate(lines) if line.strip().split("#", 1)[0].strip() == header), None)
+    end = len(lines)
+    if start is not None:
+        for i in range(start + 1, len(lines)):
+            s = lines[i].strip()
+            if s.startswith("["):
+                end = i
+                break
+    body: list[str] = lines[start + 1 : end] if start is not None else []
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in body:
+        match = TABLE_KEY.match(line.strip())
+        if match:
+            key = match.group(1) or match.group(2) or match.group(3)
+            if key in values:
+                seen.add(key)
+                if values[key] is None:
+                    continue
+                out.append(f"{_toml_key(key)} = {toml_value(values[key])}")
+                continue
+        out.append(line)
+    for key, value in values.items():
+        if key not in seen and value is not None:
+            if out and out[-1].strip() and not out[-1].strip().startswith("#"):
+                out.append("")
+            out.append(f"{_toml_key(key)} = {toml_value(value)}")
+    if start is None:
+        prefix = lines + ([""] if lines and lines[-1].strip() else [])
+        result = "\n".join(prefix + [header, *out]).strip("\n") + "\n"
+    else:
+        result = "\n".join(lines[: start + 1] + out + lines[end:]).strip("\n") + "\n"
+    parsed = tomllib.loads(result)
+    original_section = tomllib.loads(text).get(section, {}) if text.strip() else {}
+    expected = dict(original_section)
+    for key, value in values.items():
+        if value is None:
+            expected.pop(key, None)
+        else:
+            expected[key] = value
+    if parsed.get(section, {}) != expected:
+        raise ValueError(f"round-trip mismatch for [{section}]")
+    return result
+
+
+def _write_config_text(new_text: str, target: Path) -> tuple[bool, str]:
     tmp = target.with_name(target.name + f".tmp.{os.getpid()}")
     with STATE.config_lock:
         try:
-            original = target.read_bytes().decode("utf-8-sig") if target.is_file() else ""
-            new_text = update_toml_text(original, cleaned)
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp.write_text(new_text, encoding="utf-8")
             if target.is_file():
@@ -339,10 +553,54 @@ def save_config(values: dict[str, Any], path: Path | None = None) -> tuple[bool,
     return True, str(target)
 
 
+def save_config(values: dict[str, Any], path: Path | None = None) -> tuple[bool, str]:
+    """Atomically merge whitelisted fields, preserving a .bak of the previous file."""
+    cleaned, error = validate_editable(values)
+    if error:
+        return False, error
+    target = path or user_config_path()
+    original = target.read_bytes().decode("utf-8-sig") if target.is_file() else ""
+    try:
+        new_text = update_toml_text(original, cleaned)
+    except (ValueError, tomllib.TOMLDecodeError) as exc:
+        return False, f"cannot save {target}: {exc}"
+    return _write_config_text(new_text, target)
+
+
+def save_base_urls(values: dict[str, str | None], path: Path | None = None) -> tuple[bool, str]:
+    """Atomically merge/remove entries in [base_urls]; None removes an override."""
+    for vendor, url in values.items():
+        if vendor not in BASE_URL_VENDORS:
+            return False, f"unknown endpoint vendor: {vendor}"
+        if url is not None:
+            cleaned, error = validate_base_url(url)
+            if error:
+                return False, f"{vendor}: {error}"
+            values[vendor] = cleaned
+    target = path or user_config_path()
+    original = target.read_bytes().decode("utf-8-sig") if target.is_file() else ""
+    try:
+        new_text = update_toml_table(original, "base_urls", values)
+    except (ValueError, tomllib.TOMLDecodeError) as exc:
+        return False, f"cannot save {target}: {exc}"
+    return _write_config_text(new_text, target)
+
+
+def read_base_urls(path: Path | None = None) -> dict[str, str]:
+    target = path or user_config_path()
+    try:
+        data = tomllib.loads(target.read_bytes().decode("utf-8-sig"))
+        section = data.get("base_urls", {})
+        return {k: v for k, v in section.items() if isinstance(v, str)} if isinstance(section, dict) else {}
+    except (OSError, ValueError, tomllib.TOMLDecodeError):
+        return {}
+
+
 class State:
     def __init__(self) -> None:
         self.csrf = secrets.token_urlsafe(24)
         self.keys: dict[str, str] = {}
+        self.base_url_overrides: dict[str, str] = {}
         self.runs: dict[str, Run] = {}
         self.brain: subprocess.Popen[str] | None = None
         self.brain_log: collections.deque[str] = collections.deque(maxlen=400)
@@ -361,6 +619,7 @@ class State:
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
         env.update(self.keys)
+        env.update(self.base_url_overrides)
         if extra:
             env.update(extra)
         return env
@@ -421,6 +680,18 @@ class State:
         except Exception as exc:
             return {"error": str(exc), "values": {}, "named": [], "provider_note": ""}
         return {"values": values, "named": named, "provider_note": cfg.provider_note}
+
+    def base_urls_summary(self) -> dict[str, Any]:
+        defaults = _base_urls()
+        configured = read_base_urls()
+        effective = dict(defaults)
+        effective.update(configured)
+        return {
+            "defaults": defaults,
+            "configured": configured,
+            "effective": effective,
+            "vendors": sorted(BASE_URL_VENDORS),
+        }
 
     def picks(self) -> dict[str, Any]:
         try:
@@ -690,6 +961,7 @@ class Handler(BaseHTTPRequestHandler):
                     "config_exists": cfg_path.is_file(),
                     "config": STATE.config_summary(),
                     "keys": STATE.key_status(),
+                    "base_urls": STATE.base_urls_summary(),
                     "deps": STATE.dependencies(),
                     "picks": STATE.picks(),
                     "brain": STATE.brain_status(),
@@ -704,7 +976,16 @@ class Handler(BaseHTTPRequestHandler):
                 item = dict(plan)
                 item["key_set"] = bool(keys.get(plan["vendor"], {}).get("set")) if plan["vendor"] else True
                 plans.append(item)
-            self._json({"plans": plans, "deps": STATE.dependencies(), "brain": STATE.brain_status()})
+            self._json(
+                {
+                    "plans": plans,
+                    "deps": STATE.dependencies(),
+                    "brain": STATE.brain_status(),
+                    "base_urls": STATE.base_urls_summary(),
+                    "key_envs": _key_envs(),
+                    "config_path": str(user_config_path()),
+                }
+            )
         elif path == "/api/config":
             self._json(STATE.config_summary())
         elif path == "/api/models":
@@ -827,6 +1108,131 @@ class Handler(BaseHTTPRequestHandler):
             }
         self._json(payload)
 
+    def _setup_session(self, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
+        """Keep a key and/or base URL in this process only (used for connection tests)."""
+        vendor = str(body.get("vendor", "")).strip().lower()
+        names = _key_envs().get(vendor, [])
+        if not names:
+            return {"error": f"unknown vendor: {vendor}"}, 400
+        key = str(body.get("key", "")).strip()
+        if key:
+            if len(key) > MAX_KEY or any(ord(c) < 32 for c in key):
+                return {"error": "invalid key value"}, 400
+            STATE.keys[names[0]] = key
+        env_override = f"FREEFALL_{vendor.upper().replace('-', '_')}_BASE_URL"
+        url_raw = body.get("base_url")
+        url_out = ""
+        if url_raw is not None:
+            raw = str(url_raw).strip()
+            if raw:
+                url, error = validate_base_url(raw)
+                if error:
+                    return {"error": error}, 400
+                STATE.base_url_overrides[env_override] = url
+                url_out = url
+            else:
+                STATE.base_url_overrides.pop(env_override, None)
+        return {
+            "ok": True,
+            "vendor": vendor,
+            "key_env": names[0] if key else "",
+            "key_in_memory": bool(key),
+            "base_url_env": env_override,
+            "base_url": url_out,
+        }, 200
+
+    def _save_base_url(self, body: dict[str, Any]) -> None:
+        vendor = str(body.get("vendor", "")).strip().lower()
+        if vendor not in BASE_URL_VENDORS:
+            self._error("unknown endpoint vendor")
+            return
+        env_override = f"FREEFALL_{vendor.upper().replace('-', '_')}_BASE_URL"
+        if body.get("reset"):
+            ok, detail = save_base_urls({vendor: None})
+            STATE.base_url_overrides.pop(env_override, None)
+            effective = _base_urls().get(vendor, "")
+        else:
+            url, error = validate_base_url(body.get("url", ""))
+            if error:
+                self._error(error)
+                return
+            ok, detail = save_base_urls({vendor: url})
+            if ok:
+                STATE.base_url_overrides[env_override] = url
+            effective = url
+        if not ok:
+            self._error(detail)
+            return
+        self._json({"ok": True, "vendor": vendor, "effective": effective, "path": detail,
+                    "base_urls": STATE.base_urls_summary()})
+
+    def _apply_quickstart(self, body: dict[str, Any]) -> None:
+        plan_id = str(body.get("plan", ""))
+        plan = PLAN_BY_ID.get(plan_id)
+        if not plan:
+            self._error("unknown quickstart plan")
+            return
+        vendor = plan["vendor"]
+        provider = plan["provider"]
+        if plan.get("model_input"):
+            model_raw = str(body.get("model", "")).strip()
+            if model_raw:
+                model, error = validate_model_id(model_raw)
+                if error:
+                    self._error(error)
+                    return
+                provider = f"{vendor}:{model}"
+            elif plan_id == "custom":
+                self._error("请填写模型 ID")
+                return
+        base_url = ""
+        if plan.get("custom_url") and "base_url" in body:
+            raw_url = str(body.get("base_url", "")).strip()
+            if raw_url:
+                url, error = validate_base_url(raw_url)
+                if error:
+                    self._error(error)
+                    return
+                base_url = url
+                if vendor in BASE_URL_VENDORS:
+                    ok_url, detail_url = save_base_urls({vendor: url})
+                    if not ok_url:
+                        self._error(detail_url)
+                        return
+                    STATE.base_url_overrides[f"FREEFALL_{vendor.upper().replace('-', '_')}_BASE_URL"] = url
+            elif not plan.get("base_url_optional"):
+                self._error("请填写接口地址（Base URL）")
+                return
+        key = str(body.get("key", "")).strip()
+        key_env = ""
+        if key:
+            if len(key) > MAX_KEY or any(ord(c) < 32 for c in key):
+                self._error("invalid key value")
+                return
+            names = _key_envs().get(vendor, [])
+            if names:
+                key_env = names[0]
+                STATE.keys[key_env] = key
+        ok, detail = save_config({"provider": provider, "decider": plan["decider"]})
+        if not ok:
+            self._error(detail)
+            return
+        brain_note = ""
+        if body.get("start_brain") and STATE.dependencies()["ok"]:
+            _, brain_note = STATE.start_brain()
+        self._json(
+            {
+                "ok": True,
+                "plan": plan_id,
+                "provider": provider,
+                "base_url": base_url,
+                "key_env": key_env,
+                "config_path": detail,
+                "key_in_memory": bool(key_env),
+                "brain": brain_note,
+            }
+        )
+
     def do_POST(self) -> None:  # noqa: N802
         path = urlsplit(self.path).path
         if not self._authorized():
@@ -837,35 +1243,12 @@ class Handler(BaseHTTPRequestHandler):
             ok, detail = save_config(body)
             self._json({"ok": ok, "path": detail} if ok else {"ok": False, "error": detail}, 200 if ok else 400)
         elif path == "/api/quickstart/apply":
-            plan_id = str(body.get("plan", ""))
-            plan = PLAN_BY_ID.get(plan_id)
-            if not plan:
-                self._error("unknown quickstart plan")
-                return
-            key = str(body.get("key", ""))
-            if key:
-                if len(key) > MAX_KEY or any(ord(c) < 32 for c in key):
-                    self._error("invalid key value")
-                    return
-                names = _key_envs().get(plan["vendor"], [])
-                if names:
-                    STATE.keys[names[0]] = key
-            ok, detail = save_config({"provider": plan["provider"], "decider": plan["decider"]})
-            if not ok:
-                self._error(detail)
-                return
-            brain_note = ""
-            if body.get("start_brain") and STATE.dependencies()["ok"]:
-                _, brain_note = STATE.start_brain()
-            self._json(
-                {
-                    "ok": True,
-                    "plan": plan_id,
-                    "config_path": detail,
-                    "key_in_memory": bool(key and plan["key_env"]),
-                    "brain": brain_note,
-                }
-            )
+            self._apply_quickstart(body)
+        elif path == "/api/session/setup":
+            payload, code = self._setup_session(body)
+            self._json(payload, code)
+        elif path == "/api/base-url":
+            self._save_base_url(body)
         elif path == "/api/key":
             vendor = str(body.get("vendor", "")).lower()
             value = str(body.get("value", ""))

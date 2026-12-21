@@ -2,10 +2,10 @@
 >
 > 基于 [walidboulanouar/freefall](https://github.com/walidboulanouar/freefall)（MIT，固定提交 `67d375713405aab12cea4bc5eadab121d822af71`），为 Windows 用户补齐可视化模型配置与本地操作面板：
 >
-> - **3 步上手向导**（参考 Claude Desktop / Cursor / LM Studio）：选使用方式 → 填一个密钥并测试 → 一键完成；高级设置默认折叠，小白无需理解模型参数。
-> - **可视化配置中心**：`tools/freefall_console.py` + `tools/console/` — 浏览上游模型目录与基准评分、配置 planner / decider / STT、会话级密钥（不落盘）、选择 `--private` 目标应用、启动大脑、查看 doctor / replay 与运行日志。零新增第三方依赖，仅监听 `127.0.0.1`，带 Host/Origin 校验、CSRF、严格 CSP 与 TOML 表保真写入。
+> - **3 步上手向导**（参考 Claude Desktop / Cursor / LM Studio，1.2.0 重设计界面）：选服务/订阅 → 填自定义 URL、模型 ID 与密钥并测试 → 一键完成；9 个预置方案含 DeepSeek、OpenCode（Zen / Inference）与「自定义 URL + API Key」，深浅色主题、侧栏 4 视图，小白无需理解模型参数。
+> - **可视化配置中心**：`tools/freefall_console.py` + `tools/console/` — 浏览上游模型目录与基准评分、配置 planner / decider / STT、自定义 `[base_urls]` 与会话级密钥（不落盘）、选择 `--private` 目标应用、启动大脑、查看 doctor / replay 与运行日志。零新增第三方依赖，仅监听 `127.0.0.1`，带 Host/Origin 校验、CSRF、严格 CSP 与 TOML 表保真写入。
 > - **Windows 配置路径**：优先读取 `%APPDATA%\Freefall\config.toml`，兼容旧路径。
-> - **验证**：38 项无依赖 smoke 检查通过；Windows / Ubuntu CI 覆盖控制台测试。
+> - **验证**：50 项无依赖 smoke 检查通过；Windows / Ubuntu CI 覆盖控制台测试。
 >
 > 开始使用：双击 `tools\启动控制台.cmd`，或运行 `python tools\freefall_console.py`。详见 [Windows 控制台文档](docs/WINDOWS_CONSOLE.md)、[复用与改造报告](docs/2026-12-21-windows-adaptation.md)、[衍生声明](NOTICE.md)、[变更记录](CHANGELOG.md)。
 >

@@ -1,281 +1,675 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Freefall Console for Windows</title>
+<meta name="color-scheme" content="light dark">
+<title>Freefall Console · Windows</title>
 <style>
-  :root {
-    --bg: #f4f6fa; --card: #ffffff; --ink: #172033; --muted: #63708a;
-    --line: #dfe5ef; --brand: #0f6cbd; --brand-soft: #eaf3fc;
-    --good: #0a7d43; --good-soft: #e7f6ee; --warn: #9a5b00; --warn-soft: #fff4e2;
-    --bad: #b3261e; --bad-soft: #fdecea; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
-  header { background: linear-gradient(120deg, #0b3d75, #1274c8); color: #fff; padding: 22px 28px; }
-  header h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: .2px; }
-  header p { margin: 5px 0 0; opacity: .88; font-size: 12.5px; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 24px 48px; }
-  .statusbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: -8px 0 16px; }
-  .pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px;
-    padding: 5px 12px; font-size: 12px; color: var(--muted); }
-  .pill b { color: var(--ink); font-weight: 600; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9aa6b8; }
-  .dot.on { background: #1aa35c; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 22px 24px; box-shadow: 0 1px 3px rgba(20,40,80,.05); }
-  .card.wide { grid-column: 1 / -1; }
-  .wizard { margin-bottom: 20px; border-top: 4px solid var(--brand); }
-  .wizard-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; }
-  h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
-  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 16px; }
-  .steps { display: flex; gap: 8px; margin: 18px 0 20px; flex-wrap: wrap; }
-  .step-chip { flex: 1; min-width: 150px; padding: 9px 12px; border-radius: 8px; background: #f4f7fb;
-    border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-  .step-chip b { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
-    border-radius: 50%; background: #dde5f0; color: var(--muted); margin-right: 8px; font-size: 12px; }
-  .step-chip.active { background: var(--brand-soft); border-color: var(--brand); color: #123d66; font-weight: 600; }
-  .step-chip.active b { background: var(--brand); color: #fff; }
-  .step-chip.done b { background: var(--good); color: #fff; }
-  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px,1fr)); gap: 12px; }
-  .plan { border: 1.5px solid var(--line); border-radius: 10px; padding: 15px 16px; cursor: pointer;
-    background: #fcfdff; transition: .15s; }
-  .plan:hover { border-color: var(--brand); background: var(--brand-soft); }
-  .plan.sel { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px rgba(15,108,189,.12); }
-  .plan .title { font-weight: 650; font-size: 14.5px; }
-  .plan .desc { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
-  .plan .meta { font-size: 11.5px; color: var(--muted); margin-top: 9px; }
-  .tag { display: inline-block; border-radius: 5px; padding: 1px 7px; font-size: 11px; margin-left: 6px; }
-  .tag.good { background: var(--good-soft); color: var(--good); }
-  .tag.warn { background: var(--warn-soft); color: var(--warn); }
-  .tag.bad { background: var(--bad-soft); color: var(--bad); }
-  .tag.brand { background: var(--brand); color: #fff; }
-  .step-pane { display: none; }
-  .step-pane.show { display: block; }
-  .wizard-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; }
-  input, select, textarea, button { font: inherit; }
-  input[type=text], input[type=password], select, textarea {
-    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px;
-    background: #fff; color: var(--ink); outline: none; }
-  input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-  textarea { min-height: 64px; resize: vertical; }
-  button { border: 1px solid var(--brand); background: var(--brand); color: #fff; border-radius: 7px;
-    padding: 9px 16px; cursor: pointer; font-weight: 550; }
-  button:hover { filter: brightness(1.07); }
-  button.large { padding: 11px 22px; font-size: 14.5px; }
-  button.ghost { background: #fff; color: var(--brand); }
-  button.quiet { background: #f4f7fb; color: var(--ink); border-color: var(--line); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  .row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
-  .row.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
-  .actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
-  summary { cursor: pointer; font-size: 15px; font-weight: 650; padding: 4px 0; }
-  summary span { font-weight: 400; font-size: 12.5px; color: var(--muted); margin-left: 8px; }
-  .advanced { margin-top: 22px; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-top: 16px; }
-  .models { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px,1fr)); gap: 10px;
-    max-height: 340px; overflow: auto; margin-top: 10px; }
-  .model { border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; cursor: pointer; background: #fcfdff; }
-  .model:hover { border-color: var(--brand); background: var(--brand-soft); }
-  .model.sel { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
-  .model .name { font-weight: 600; font-size: 13px; word-break: break-all; }
-  .model .meta { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
-  .apps { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
-  .app { display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    padding: 7px 11px; border-bottom: 1px solid #eef1f6; font-size: 12.5px; cursor: pointer; }
-  .app:last-child { border-bottom: 0; } .app:hover { background: var(--brand-soft); }
-  .app.sel { background: var(--brand-soft); font-weight: 600; }
-  .app small { color: var(--muted); }
-  .log { background: #111827; color: #d7e2f2; border-radius: 8px; padding: 13px 15px;
-    font: 12px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all;
-    height: 240px; overflow: auto; }
-  .log .muted { color: #7e8da5; }
-  .note { background: var(--brand-soft); border-left: 3px solid var(--brand); border-radius: 5px;
-    padding: 10px 12px; font-size: 12.5px; color: #23425f; margin: 12px 0; }
-  .note.warn { background: var(--warn-soft); border-color: var(--warn); color: #6b4300; }
-  .note.good { background: var(--good-soft); border-color: var(--good); color: #0c5a33; }
-  .secret { display: flex; gap: 8px; align-items: center; }
-  .secret input { flex: 1; }
-  .kv { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
-  .kv code, .note code, .hint code { color: var(--ink); background: #f0f3f8; padding: 1px 5px; border-radius: 4px; }
-  .toast { position: fixed; right: 20px; bottom: 20px; background: #172033; color: #fff;
-    padding: 11px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transform: translateY(8px);
-    transition: .2s; pointer-events: none; z-index: 20; max-width: 420px; }
-  .toast.show { opacity: 1; transform: translateY(0); }
-  @media (max-width: 820px) { .grid, .row, .row.three { grid-template-columns: 1fr; } }
+/* ============ Design tokens — Fluent Minimal ============ */
+:root {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-ink: #312e81;
+  --secondary: #0284c7;
+  --tertiary: #d97706;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e8eef7;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --outline: #e2e8f0;
+  --outline-strong: #cbd5e1;
+  --code-bg: #f1f5f9;
+  --log-bg: #0f172a;
+  --log-ink: #dbeafe;
+  --log-muted: #94a3b8;
+
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px rgba(15, 23, 42, .04);
+  --shadow-2: 0 8px 24px rgba(15, 23, 42, .08), 0 2px 6px rgba(15, 23, 42, .04);
+  --shadow-focus: 0 0 0 3px rgba(79, 70, 229, .18);
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+
+  --font-body: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-fast: 150ms;
+  --dur: 220ms;
+}
+
+[data-theme="dark"] {
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --primary-soft: #1e1b4b;
+  --primary-ink: #e0e7ff;
+  --success: #34d399;
+  --success-soft: #064e3b;
+  --warn: #fbbf24;
+  --warn-soft: #451a03;
+  --danger: #f87171;
+  --danger-soft: #450a0a;
+
+  --bg: #0b1120;
+  --surface: #141d31;
+  --surface-2: #1c2840;
+  --surface-3: #24324d;
+  --ink: #f1f5f9;
+  --ink-2: #cbd5e1;
+  --muted: #94a3b8;
+  --outline: #2b3a56;
+  --outline-strong: #3d4f70;
+  --code-bg: #1c2840;
+  --log-bg: #070d18;
+  --log-ink: #dbeafe;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 16px rgba(0, 0, 0, .22);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, .38);
+  --shadow-focus: 0 0 0 3px rgba(129, 140, 248, .25);
+}
+
+/* ============ Reset & base ============ */
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--dur) var(--ease-standard), color var(--dur) var(--ease-standard);
+}
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font: 650 18px/1.3 var(--font-display); letter-spacing: -.01em; }
+h2 { font: 650 20px/1.3 var(--font-display); letter-spacing: -.015em; }
+h3 { font: 620 15px/1.4 var(--font-display); }
+code { font: 12.5px/1.5 var(--font-mono); background: var(--code-bg);
+  color: var(--ink); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+svg { display: block; flex: none; }
+:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+
+/* ============ App bar ============ */
+.appbar {
+  position: sticky; top: 0; z-index: 30;
+  height: 64px; display: flex; align-items: center; gap: var(--space-4);
+  padding: 0 clamp(16px, 3vw, 32px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--outline);
+}
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand-mark {
+  width: 36px; height: 36px; border-radius: 11px; flex: none;
+  background: linear-gradient(145deg, var(--primary), color-mix(in srgb, var(--primary) 60%, #06b6d4));
+  color: #fff; display: grid; place-items: center;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+.brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.appbar-spacer { flex: 1; }
+.appbar-actions { display: flex; align-items: center; gap: var(--space-2); }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  height: 32px; padding: 0 12px; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid var(--outline);
+  font-size: 12px; color: var(--ink-2);
+}
+.pill b { color: var(--ink); font-weight: 620; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--outline-strong); flex: none; }
+.dot.on { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent); }
+.dot.warn { background: var(--warn); }
+
+/* ============ Shell & navigation ============ */
+.shell {
+  display: grid; grid-template-columns: 224px minmax(0, 1fr);
+  gap: clamp(16px, 2.5vw, 32px);
+  max-width: 1380px; margin: 0 auto;
+  padding: var(--space-6) clamp(16px, 3vw, 32px) var(--space-10);
+}
+.sidebar { position: sticky; top: 88px; align-self: start; }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px;
+  padding: 0 14px; border: 1px solid transparent; border-radius: var(--r-md);
+  background: transparent; color: var(--ink-2); font: 550 13.5px var(--font-body);
+  cursor: pointer; text-align: left; transition: all var(--dur-fast) var(--ease-standard);
+}
+.nav-item:hover { background: var(--surface-2); color: var(--ink); }
+.nav-item.active { background: var(--primary-soft); color: var(--primary-ink);
+  border-color: color-mix(in srgb, var(--primary) 22%, transparent); font-weight: 650; }
+.nav-item svg { opacity: .85; }
+.nav-item .nav-badge { margin-left: auto; font-size: 11px; color: var(--muted); }
+.side-note {
+  margin-top: var(--space-6); padding: var(--space-4);
+  border-radius: var(--r-md); background: var(--surface);
+  border: 1px solid var(--outline); box-shadow: var(--shadow-1);
+  font-size: 12px; color: var(--muted);
+}
+.side-note b { display: block; color: var(--ink); font-size: 12.5px; margin-bottom: 6px; }
+.side-note code { font-size: 11px; display: block; margin-top: 8px; }
+.main { min-width: 0; }
+.view { display: none; animation: enter var(--dur) var(--ease-standard) both; }
+.view.active { display: block; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view-head { display: flex; align-items: flex-end; justify-content: space-between;
+  gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }
+.view-head p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+/* ============ Cards & surfaces ============ */
+.card {
+  background: var(--surface); border: 1px solid var(--outline);
+  border-radius: var(--r-lg); padding: var(--space-6);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow var(--dur) var(--ease-standard), border-color var(--dur) var(--ease-standard);
+}
+.card + .card { margin-top: var(--space-4); }
+.card-head { display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+.card-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.card-title { display: flex; align-items: center; gap: 10px; }
+.card-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary); }
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+@media (max-width: 980px) {
+  .shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+  .nav { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .nav-item { width: auto; white-space: nowrap; }
+  .side-note { display: none; }
+}
+@media (max-width: 720px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .card { padding: var(--space-4); }
+  .pill.hide-sm { display: none; }
+}
+
+/* ============ Buttons & inputs ============ */
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  min-height: 44px; padding: 0 18px; border-radius: 10px;
+  border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: 13.5px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform var(--dur-fast) var(--ease-standard), background var(--dur-fast),
+    box-shadow var(--dur-fast), border-color var(--dur-fast), filter var(--dur-fast);
+}
+button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .52; cursor: not-allowed; }
+button.primary { background: var(--primary); color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 24%, transparent); }
+button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+button.tonal { background: var(--primary-soft); color: var(--primary-ink); }
+button.outline { background: var(--surface); color: var(--ink-2); border-color: var(--outline-strong); }
+button.quiet { background: var(--surface-2); color: var(--ink-2); border-color: transparent; }
+button.ghost-btn { background: transparent; color: var(--primary); }
+button.sm { min-height: 36px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
+button.lg { min-height: 48px; padding: 0 24px; font-size: 15px; }
+button.loading { position: relative; color: transparent !important; pointer-events: none; }
+button.loading::after {
+  content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid currentColor; border-top-color: transparent; color: var(--primary);
+  animation: spin .7s linear infinite;
+}
+button.primary.loading::after { color: #fff; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+
+label.field { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 6px; }
+label.field span { font-weight: 400; color: var(--muted); }
+input[type=text], input[type=password], input[type=url], select, textarea {
+  width: 100%; min-height: 44px; padding: 10px 13px;
+  border: 1.5px solid var(--outline-strong); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font-size: 13.5px;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--shadow-focus); }
+textarea { min-height: 84px; resize: vertical; }
+.field-group { margin-bottom: var(--space-4); }
+.input-action { display: flex; gap: 8px; align-items: center; }
+.input-action > input, .input-action > select { flex: 1; min-width: 0; }
+.check { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+/* ============ Tags & notes ============ */
+.tag {
+  display: inline-flex; align-items: center; height: 21px; padding: 0 8px;
+  border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.tag.brand { background: var(--primary); color: #fff; }
+.tag.soft { background: var(--primary-soft); color: var(--primary-ink); }
+.tag.good { background: var(--success-soft); color: var(--success); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.bad { background: var(--danger-soft); color: var(--danger); }
+.tag.neutral { background: var(--surface-2); color: var(--muted); }
+.note {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: var(--r-md); font-size: 12.5px; line-height: 1.6;
+  background: var(--primary-soft); color: var(--primary-ink);
+  border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.note.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 20%, transparent); }
+.note.good { background: var(--success-soft); color: var(--success); border-color: color-mix(in srgb, var(--success) 20%, transparent); }
+.note.bad { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 20%, transparent); }
+.note svg { margin-top: 2px; }
+.banner { margin-bottom: var(--space-4); }
+.kv { font-size: 12.5px; color: var(--muted); }
+.kv code { font-size: 11.5px; }
+
+/* ============ Wizard ============ */
+.hero {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  flex-wrap: wrap; margin-bottom: var(--space-5);
+}
+.hero h2 { font-size: clamp(22px, 2.4vw, 28px); }
+.hero p { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+.steps {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.step-chip {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline);
+  font-size: 13px; color: var(--muted); transition: all var(--dur) var(--ease-standard);
+}
+.step-chip b {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--muted); font-size: 12px; flex: none;
+  transition: all var(--dur) var(--ease-spring);
+}
+.step-chip.active { border-color: var(--primary); background: var(--primary-soft);
+  color: var(--primary-ink); font-weight: 650; box-shadow: var(--shadow-focus); }
+.step-chip.active b { background: var(--primary); color: #fff; transform: scale(1.06); }
+.step-chip.done b { background: var(--success); color: #fff; }
+.step-pane { display: none; }
+.step-pane.show { display: block; animation: enter var(--dur) var(--ease-standard) both; }
+
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.plan {
+  position: relative; padding: var(--space-4); border-radius: var(--r-md);
+  border: 1.5px solid var(--outline); background: var(--surface);
+  cursor: pointer; transition: all var(--dur) var(--ease-standard);
+}
+.plan:hover { border-color: var(--primary); background: var(--primary-soft); transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.plan:active { transform: scale(.99); }
+.plan.sel { border-color: var(--primary); background: var(--primary-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.plan.sel::after {
+  content: "✓"; position: absolute; top: 12px; right: 12px;
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--primary); color: #fff; font-size: 12px; font-weight: 700;
+}
+.plan-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.plan-icon {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  font: 700 13px var(--font-display); color: #fff; flex: none;
+}
+.plan-title { font-weight: 650; font-size: 14px; line-height: 1.35; }
+.plan-desc { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.plan-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.plan-meta .tag { font-weight: 500; }
+
+.step2-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, .8fr); gap: var(--space-6); }
+@media (max-width: 820px) { .step2-grid, .steps { grid-template-columns: 1fr; } }
+.opt-box {
+  border-radius: var(--r-md); background: var(--surface-2); padding: var(--space-4);
+  font-size: 12.5px; color: var(--ink-2); display: flex; flex-direction: column; gap: 10px;
+}
+.opt-box h4 { font-size: 13px; color: var(--ink); }
+.key-wrap { position: relative; }
+.key-wrap input { padding-right: 62px; }
+.key-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  min-height: 32px; padding: 0 10px; font-size: 11.5px; border-radius: 7px;
+}
+.status-card { margin-top: var(--space-3); }
+
+.summary-table {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 10px 16px;
+  font-size: 13px; padding: var(--space-4); border-radius: var(--r-md); background: var(--surface-2);
+}
+.summary-table dt { color: var(--muted); }
+.summary-table dd { margin: 0; color: var(--ink); word-break: break-word; }
+
+/* ============ Model catalog ============ */
+.models { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px; max-height: 320px; overflow: auto; margin-top: var(--space-3); padding: 2px; }
+.model {
+  border: 1.5px solid var(--outline); border-radius: var(--r-sm); padding: 10px 12px;
+  cursor: pointer; background: var(--surface); transition: all var(--dur-fast);
+}
+.model:hover { border-color: var(--primary); background: var(--primary-soft); }
+.model.sel { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 3px 0 var(--primary); }
+.model .name { font-weight: 620; font-size: 12.5px; word-break: break-all; }
+.model .meta { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+.apps { max-height: 240px; overflow: auto; border: 1px solid var(--outline); border-radius: var(--r-md); }
+.app-row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 9px 12px; border-bottom: 1px solid var(--outline); font-size: 12.5px; cursor: pointer; }
+.app-row:last-child { border-bottom: 0; }
+.app-row:hover, .app-row.sel { background: var(--primary-soft); }
+.app-row.sel { font-weight: 620; }
+.app-row small { color: var(--muted); }
+.endpoint-list { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-3); }
+.endpoint-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px;
+  padding: 7px 10px; border-radius: 8px; background: var(--surface-2); }
+.endpoint-row code { background: none; padding: 0; }
+.endpoint-row .changed { color: var(--primary); font-weight: 600; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--outline); }
+.seg button { min-height: 36px; padding: 0 14px; background: transparent; color: var(--muted);
+  border: none; font-size: 12.5px; }
+.seg button.active { background: var(--surface); color: var(--primary-ink); font-weight: 650; box-shadow: var(--shadow-1); }
+.log {
+  background: var(--log-bg); color: var(--log-ink); border-radius: var(--r-md);
+  padding: 14px 16px; font: 12px/1.65 var(--font-mono); white-space: pre-wrap;
+  word-break: break-all; height: 260px; overflow: auto;
+}
+.log .muted { color: var(--log-muted); }
+.toast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 50; max-width: 420px;
+  padding: 12px 16px; border-radius: var(--r-md); background: var(--ink); color: var(--surface);
+  font-size: 13px; box-shadow: var(--shadow-2); opacity: 0; transform: translateY(12px);
+  pointer-events: none; transition: opacity var(--dur), transform var(--dur) var(--ease-spring);
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.icon-btn { width: 44px; height: 44px; padding: 0; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Freefall Console · Windows</h1>
-  <p>可视化配置模型、启动与观察 Freefall。所有请求只发往本机 127.0.0.1。</p>
+<header class="appbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+    </div>
+    <div>
+      <h1>Freefall Console</h1>
+      <div class="brand-sub">Windows 可视化模型配置中心</div>
+    </div>
+  </div>
+  <div class="appbar-spacer"></div>
+  <div class="appbar-actions">
+    <span class="pill hide-sm" id="pillBrain"><i class="dot"></i>大脑 <b>未启动</b></span>
+    <span class="pill hide-sm" id="pillDeps"><i class="dot"></i>依赖 <b>检测中</b></span>
+    <button class="outline sm" id="themeToggle" title="切换深浅色" aria-label="切换深浅色">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <button class="primary sm" id="quickRecommend">一键推荐配置</button>
+  </div>
 </header>
-<div class="wrap">
-  <div class="statusbar" id="statusbar"></div>
-  <div id="banner" class="note" style="display:none"></div>
 
-  <!-- 新手三步向导 -->
-  <section class="card wizard" id="wizard">
-    <div class="wizard-head">
-      <div>
-        <h2>3 步上手</h2>
-        <p class="hint" style="margin-bottom:0">不用懂模型参数，选一个方案就能开始。默认使用安全的「只预览、不操作」模式。</p>
+<div class="shell">
+  <aside class="sidebar">
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-item active" data-view="start">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 12 9-9 9 9"/><path d="M5 10v10h14V10"/></svg>
+        快速开始 <span class="nav-badge">3 步</span>
+      </button>
+      <button class="nav-item" data-view="models">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+        模型与密钥
+      </button>
+      <button class="nav-item" data-view="runtime">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        运行与日志
+      </button>
+      <button class="nav-item" data-view="health">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        诊断中心
+      </button>
+    </nav>
+    <div class="side-note">
+      <b>安全第一</b>
+      所有操作只发生在你的电脑（127.0.0.1）。API Key 只留在控制台内存，不写入配置文件；默认 dry-run，只预览不操作。
+      <code id="sideConfigPath">配置：检测中…</code>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="banner" class="note banner" style="display:none"></div>
+
+    <!-- ============ 视图 1：三步向导 ============ -->
+    <section class="view active" id="view-start">
+      <div class="hero">
+        <div>
+          <h2>3 步完成配置，马上开始</h2>
+          <p>选择你已有的模型订阅或自建服务，填一次密钥即可。所有高级参数已收好，随时可展开调整。</p>
+        </div>
+        <span class="tag good" id="welcomeMode">默认安全预览 · dry-run</span>
       </div>
-      <button class="ghost" id="quickRecommend">一键用推荐配置</button>
-    </div>
 
-    <div class="steps" id="steps">
-      <div class="step-chip active" data-step="1"><b>1</b>选择使用方式</div>
-      <div class="step-chip" data-step="2"><b>2</b>填密钥 / 检查环境</div>
-      <div class="step-chip" data-step="3"><b>3</b>完成并开始</div>
-    </div>
+      <div class="steps" id="steps">
+        <div class="step-chip active" data-step="1"><b>1</b>选择服务 / 订阅</div>
+        <div class="step-chip" data-step="2"><b>2</b>填 URL、模型与密钥</div>
+        <div class="step-chip" data-step="3"><b>3</b>确认并启动</div>
+      </div>
 
-    <div class="step-pane show" id="step1">
-      <h3>你想怎么使用 Freefall？</h3>
-      <p class="hint">不知道选哪个？直接用第一项「最省事」，后面随时可以在高级设置里改。</p>
-      <div class="plan-grid" id="planGrid"></div>
-    </div>
+      <div class="card step-pane show" id="step1">
+        <div class="card-head">
+          <div><h3>你有哪种模型服务？</h3><p>按订阅直接选，或选最后一项接入任意自定义 URL。</p></div>
+        </div>
+        <div class="plan-grid" id="planGrid"></div>
+      </div>
 
-    <div class="step-pane" id="step2">
-      <h3 id="step2Title">填入密钥</h3>
-      <p class="hint" id="step2Hint"></p>
-      <div id="step2KeyBlock">
-        <div class="actions" style="margin:0 0 10px">
-          <a id="signupLink" href="#" target="_blank" rel="noopener noreferrer">
-            <button type="button" class="quiet">去申请密钥（新窗口打开）</button>
+      <div class="card step-pane" id="step2">
+        <div class="card-head">
+          <div><h3 id="step2Title">填入服务信息</h3><p id="step2Hint"></p></div>
+          <a id="signupLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none">
+            <button type="button" class="outline sm">查看密钥获取说明 ↗</button>
           </a>
         </div>
-        <label>把密钥粘贴到这里</label>
-        <div class="secret">
-          <input type="password" id="wizardKey" placeholder="sk-... 粘贴后不会保存到硬盘" autocomplete="off">
-          <button class="ghost" id="wizardTest">测试连接</button>
-        </div>
-        <div class="note" id="wizardTestResult" style="display:none"></div>
-      </div>
-      <div class="note" id="step2Note"></div>
-      <div class="wizard-actions">
-        <button class="quiet" id="backTo1">上一步</button>
-        <button id="toStep3">下一步</button>
-      </div>
-    </div>
-
-    <div class="step-pane" id="step3">
-      <h3>一切就绪，确认后即可开始</h3>
-      <div class="note" id="wizardSummary"></div>
-      <div class="wizard-actions">
-        <button class="quiet" id="backTo2">上一步</button>
-        <button class="large" id="wizardFinish">完成设置并启动</button>
-      </div>
-      <div class="note good" id="wizardDone" style="display:none"></div>
-    </div>
-  </section>
-
-  <!-- 高级设置（进阶用户展开） -->
-  <details class="advanced" id="advanced">
-    <summary>高级设置与控制台 <span>模型目录、私有模式应用、任务运行、doctor / replay —— 新手可忽略</span></summary>
-    <div class="grid">
-      <section class="card wide">
-        <h2>1 · 模型与密钥</h2>
-        <p class="hint">从上游公开目录 / 基准中选择 planner（负责规划）与 decider（负责快速判断）。密钥只保存在本页服务进程内存中，不会写入配置文件或磁盘。</p>
-        <div class="row three">
+        <div class="step2-grid">
           <div>
-            <label>Planner · provider:model</label>
-            <input id="provider" list="providerOptions" placeholder="openrouter:anthropic/claude-haiku-5.5">
-            <datalist id="providerOptions"></datalist>
-          </div>
-          <div><label>Decider</label><input id="decider" placeholder="openai:gpt-6-luna / local"></div>
-          <div><label>语音转文字 STT</label><input id="stt" placeholder="whisper-local / openai:gpt-4o-mini-transcribe"></div>
-        </div>
-        <div class="row" style="margin-top:10px">
-          <div>
-            <label>模型目录来源</label>
-            <select id="vendor"><option value="openrouter">OpenRouter</option><option value="vercel">Vercel AI Gateway</option></select>
-          </div>
-          <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
-            <button class="ghost" id="loadModels">加载模型目录</button>
-            <label style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" id="vision" style="width:auto"> 支持图像</label>
-            <label style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" id="tools" style="width:auto"> 支持工具</label>
-          </div>
-        </div>
-        <div class="row" style="margin-top:10px">
-          <div><label>搜索模型</label><input type="text" id="modelSearch" placeholder="输入模型 ID 关键字过滤"></div>
-          <div><label>排序</label><select id="modelSort">
-            <option value="default">目录默认顺序</option>
-            <option value="success">Freefall 成功率优先</option>
-            <option value="safety">安全通过率优先</option>
-          </select></div>
-        </div>
-        <div class="models" id="models"><div class="hint">点击“加载模型目录”查看可用模型；离线时会显示内置的 Freefall 基准模型。</div></div>
-        <div class="row" style="margin-top:16px">
-          <div>
-            <label>API 密钥 · 仅本会话</label>
-            <div class="secret">
-              <select id="keyVendor" style="width:150px"></select>
-              <input type="password" id="keyValue" placeholder="粘贴密钥，不落盘" autocomplete="off">
-              <button class="quiet" id="setKey">设置</button>
+            <div id="flavorGroup" class="field-group" style="display:none">
+              <label class="field" for="wizardFlavor">OpenCode 接入方式</label>
+              <select id="wizardFlavor">
+                <option value="https://opencode.ai/zen/v1">OpenCode Zen（推荐 · GPT 系列 /responses）</option>
+                <option value="https://opencode.ai/inference/openai/v1">OpenCode Inference API（新版控制台）</option>
+              </select>
             </div>
+            <div id="baseUrlGroup" class="field-group" style="display:none">
+              <label class="field" for="wizardBaseUrl">接口地址 Base URL <span id="baseUrlOptionalHint"></span></label>
+              <input type="url" id="wizardBaseUrl" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false">
+            </div>
+            <div id="modelGroup" class="field-group" style="display:none">
+              <label class="field" for="wizardModel">模型 ID <span>照抄服务商控制台里的模型名</span></label>
+              <input type="text" id="wizardModel" placeholder="例如 deepseek-flash / gpt-5.5" autocomplete="off" spellcheck="false">
+            </div>
+            <div id="keyGroup" class="field-group" style="display:none">
+              <label class="field" for="wizardKey">API Key <span id="keyEnvHint"></span></label>
+              <div class="key-wrap">
+                <input type="password" id="wizardKey" placeholder="粘贴密钥，仅本会话内存，不落盘" autocomplete="off" spellcheck="false">
+                <button type="button" class="quiet sm key-toggle" id="wizardKeyToggle">显示</button>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="tonal" id="wizardTest">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                测试连接
+              </button>
+              <span class="kv" id="wizardTestMeta"></span>
+            </div>
+            <div id="wizardTestResult" class="note status-card" style="display:none"></div>
           </div>
-          <div>
-            <label>密钥状态</label>
-            <div class="kv" id="keyStatus">检测中…</div>
-          </div>
+          <aside class="opt-box">
+            <h4>这样配置会怎样？</h4>
+            <div id="protocolNote" class="kv"></div>
+            <div id="step2Note"></div>
+            <div class="kv">接口地址与模型选择会写入 <code id="step2ConfigPath">config.toml</code>；API Key 只会留在当前控制台进程内存里。</div>
+          </aside>
         </div>
-        <div class="actions">
-          <button id="saveConfig">保存配置</button>
-          <button class="ghost" id="testModel">测试所选模型（可能计费）</button>
-          <button class="ghost" id="exportEnv">复制 .env 模板</button>
-          <button class="quiet" id="refresh">刷新状态</button>
+        <div class="btn-row" style="margin-top: var(--space-6)">
+          <button type="button" class="outline" id="backTo1">上一步</button>
+          <button type="button" class="primary" id="toStep3">下一步</button>
+        </div>
+      </div>
+
+      <div class="card step-pane" id="step3">
+        <div class="card-head">
+          <div><h3>确认设置</h3><p>检查无误后点击完成；随时可以在「模型与密钥」里改。</p></div>
+        </div>
+        <dl class="summary-table" id="wizardSummary"></dl>
+        <div class="note" style="margin-top: var(--space-4)" id="wizardEnvHint"></div>
+        <div class="btn-row" style="margin-top: var(--space-6)">
+          <button type="button" class="outline" id="backTo2">上一步</button>
+          <button type="button" class="primary lg" id="wizardFinish">完成设置并启动大脑</button>
+        </div>
+        <div class="note good" id="wizardDone" style="display:none; margin-top: var(--space-5)"></div>
+      </div>
+    </section>
+
+    <!-- ============ 视图 2：模型与密钥 ============ -->
+    <section class="view" id="view-models">
+      <div class="view-head">
+        <div><h2>模型与密钥</h2><p>选择 planner / decider / STT，管理自定义接口地址和会话密钥。</p></div>
+        <button class="outline sm" id="refresh">刷新状态</button>
+      </div>
+      <div id="configNote" class="note banner" style="display:none"></div>
+
+      <div class="card">
+        <div class="card-head"><div><h3>模型槽位</h3><p>Planner 负责看屏幕并规划动作；Decider 负责快速安全判断（local = 本机，不花钱）。</p></div></div>
+        <div class="grid-3">
+          <div><label class="field" for="provider">Planner · provider:model</label>
+            <input id="provider" list="providerOptions" placeholder="openrouter:anthropic/claude-haiku-5.5">
+            <datalist id="providerOptions"></datalist></div>
+          <div><label class="field" for="decider">Decider</label><input id="decider" placeholder="local / openai:gpt-6-luna"></div>
+          <div><label class="field" for="stt">语音转文字 STT</label><input id="stt" placeholder="whisper-local / off"></div>
+        </div>
+        <div class="btn-row" style="margin-top: var(--space-5)">
+          <button class="primary" id="saveConfig">保存配置</button>
+          <button class="outline" id="testModel">测试所选模型（可能计费）</button>
+          <button class="quiet" id="exportEnv">复制 .env 模板</button>
           <span class="kv" id="configPath"></span>
         </div>
-        <div class="note" id="configNote" style="display:none"></div>
-      </section>
+      </div>
 
-      <section class="card">
-        <h2>2 · Windows 私有模式应用</h2>
-        <p class="hint">选择要绑定的可执行文件（<code>--private</code>）。只捕获并操作该应用的窗口；终端多标签与系统外壳会被客户端拒绝。</p>
-        <div class="apps" id="apps"><div class="hint" style="padding:11px">加载中…</div></div>
-        <div class="actions"><button class="ghost" id="refreshApps">刷新运行中的应用</button><button class="quiet" id="clearApp">清除选择</button></div>
-        <div class="note" id="appNote">未选择时按全屏捕获运行；dry-run 不会点击或输入任何内容。</div>
-      </section>
+      <div class="card">
+        <div class="card-head"><div><h3>自定义接口地址</h3><p>写入 <code>[base_urls]</code>；修改后当前会话与客户端都会使用新地址。密钥不在这里填写。</p></div></div>
+        <div class="grid-3">
+          <div><label class="field" for="endpointVendor">服务类型</label><select id="endpointVendor"></select></div>
+          <div style="grid-column: span 2"><label class="field" for="endpointUrl">Base URL</label>
+            <input type="url" id="endpointUrl" placeholder="https://api.deepseek.com 或 https://opencode.ai/zen/v1" spellcheck="false"></div>
+        </div>
+        <div class="btn-row" style="margin-top: var(--space-4)">
+          <button class="primary sm" id="saveEndpoint">保存接口地址</button>
+          <button class="outline sm" id="resetEndpoint">恢复上游默认</button>
+          <span class="kv" id="endpointStatus">非本机 http 地址会被拒绝，请使用 https。</span>
+        </div>
+        <div class="endpoint-list" id="endpointList"></div>
+      </div>
 
-      <section class="card">
-        <h2>3 · 大脑与运行</h2>
-        <p class="hint">“大脑”是本地 WebSocket 服务（127.0.0.1:8765）。客户端启动前会等它就绪；按 Esc 两次可随时停止任务。</p>
-        <div class="actions" style="margin-top:0">
-          <button id="startBrain">启动大脑</button>
-          <button class="quiet" id="stopBrain">停止大脑</button>
-          <span class="kv" id="brainNote"></span>
+      <div class="card">
+        <div class="card-head"><div><h3>API 密钥 · 仅本会话</h3><p>密钥只保存在控制台进程内存，注入子进程使用，关闭窗口即消失。</p></div></div>
+        <div class="grid-2">
+          <div>
+            <div class="input-action">
+              <div><label class="field" for="keyVendor">服务类型</label><select id="keyVendor"></select></div>
+              <div style="flex:2"><label class="field" for="keyValue">API Key</label>
+                <div class="key-wrap"><input type="password" id="keyValue" placeholder="粘贴密钥，不落盘" autocomplete="off" spellcheck="false">
+                <button type="button" class="quiet sm key-toggle" id="keyToggle">显示</button></div></div>
+            </div>
+            <div class="btn-row" style="margin-top: var(--space-3)"><button class="primary sm" id="setKey">注入本会话</button></div>
+          </div>
+          <div><label class="field">当前状态</label><div class="kv" id="keyStatus">检测中…</div></div>
         </div>
-        <label>任务描述</label>
-        <textarea id="task" placeholder="例如：在这个应用里找到名为 Jev 的联系人"></textarea>
-        <div class="actions" style="margin-top:10px">
-          <select id="mode" style="width:150px"><option value="dry-run">Dry-run（只显示）</option><option value="live">Live（真实操作）</option></select>
-          <button id="run">启动任务</button>
-          <button class="quiet" id="clearLog">清空日志</button>
-        </div>
-        <label>运行输出</label>
-        <div class="log" id="runLog"><span class="muted">尚无任务输出。</span></div>
-        <div class="kv" id="runHistory"></div>
-      </section>
+      </div>
 
-      <section class="card wide">
-        <h2>4 · 健康检查与记录</h2>
-        <p class="hint">直接调用上游 <code>freefall doctor</code> 与 <code>freefall replay</code>，不改动其检查逻辑。</p>
-        <div class="actions" style="margin-top:0">
-          <button class="ghost" id="doctor">运行 doctor</button>
-          <button class="quiet" id="ping">doctor --ping（会发出真实请求，可能产生费用）</button>
-          <button class="quiet" id="replay">查看运行记录</button>
+      <div class="card">
+        <div class="card-head">
+          <div><h3>公开模型目录</h3><p>来自上游 <code>freefall models --json</code> 与内置基准评分。</p></div>
+          <div class="input-action" style="max-width:280px">
+            <select id="vendor"><option value="openrouter">OpenRouter</option><option value="vercel">Vercel AI Gateway</option></select>
+            <button class="outline sm" id="loadModels">加载</button>
+          </div>
         </div>
-        <div class="log" id="checkLog" style="margin-top:12px"><span class="muted">点击上方按钮查看结果。</span></div>
-      </section>
-    </div>
-  </details>
+        <div class="grid-3" style="margin-top: var(--space-3)">
+          <div><input type="text" id="modelSearch" placeholder="搜索模型 ID"></div>
+          <div><select id="modelSort">
+            <option value="default">目录默认顺序</option>
+            <option value="success">成功率优先</option>
+            <option value="safety">安全通过率优先</option>
+          </select></div>
+          <div class="btn-row"><label class="check"><input type="checkbox" id="vision"> 支持图像</label>
+            <label class="check"><input type="checkbox" id="tools"> 支持工具</label></div>
+        </div>
+        <div class="models" id="models"><div class="kv">点击「加载」查看可用模型；离线时会显示内置基准模型。</div></div>
+      </div>
+    </section>
+
+    <!-- ============ 视图 3：运行与日志 ============ -->
+    <section class="view" id="view-runtime">
+      <div class="view-head"><div><h2>运行与日志</h2><p>绑定目标应用、启动本地大脑并执行任务。按 Esc 两次可随时停止。</p></div></div>
+      <div class="grid-2">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><div><h3>私有模式应用</h3><p>只捕获并操作选中的 .exe；不选择则按全屏捕获。</p></div></div>
+            <div class="apps" id="apps"><div class="kv" style="padding:12px">加载中…</div></div>
+            <div class="btn-row" style="margin-top: var(--space-3)">
+              <button class="outline sm" id="refreshApps">刷新应用</button>
+              <button class="quiet sm" id="clearApp">清除选择</button>
+            </div>
+            <div class="note" style="margin-top: var(--space-3)" id="appNote">未选择时按全屏捕获；dry-run 不会点击或输入任何内容。</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>本地大脑</h3><p>WebSocket 服务 127.0.0.1:8765，客户端启动前会等它就绪。</p></div></div>
+            <div class="btn-row"><button class="primary sm" id="startBrain">启动大脑</button>
+              <button class="outline sm" id="stopBrain">停止</button>
+              <span class="kv" id="brainNote"></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3>执行任务</h3><p>先用 dry-run 看规划是否正确，确认无误再切 live。</p></div></div>
+          <label class="field" for="task">任务描述</label>
+          <textarea id="task" placeholder="例如：列出当前窗口里能看到的按钮和输入框"></textarea>
+          <div class="btn-row" style="margin-top: var(--space-3)">
+            <div class="seg" id="modeSeg">
+              <button type="button" class="active" data-mode="dry-run">Dry-run 只预览</button>
+              <button type="button" data-mode="live">Live 真实操作</button>
+            </div>
+            <button class="primary" id="run">启动任务</button>
+            <button class="quiet sm" id="clearLog">清空日志</button>
+          </div>
+          <label class="field" style="margin-top: var(--space-5)">运行输出</label>
+          <div class="log" id="runLog"><span class="muted">尚无任务输出。</span></div>
+          <div class="kv" id="runHistory" style="margin-top: var(--space-3)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 视图 4：诊断 ============ -->
+    <section class="view" id="view-health">
+      <div class="view-head"><div><h2>诊断中心</h2><p>直接调用上游 <code>doctor</code> 与 <code>replay</code>，不改动其检查逻辑。</p></div></div>
+      <div class="card">
+        <div class="card-head"><div><h3>检查与记录</h3><p>连接测试会发出真实请求，可能产生费用。</p></div></div>
+        <div class="btn-row">
+          <button class="primary sm" id="doctor">运行 doctor</button>
+          <button class="outline sm" id="ping">doctor --ping</button>
+          <button class="quiet sm" id="replay">查看运行记录</button>
+          <button class="quiet sm" id="refreshDiagnostics">刷新诊断信息</button>
+        </div>
+        <div class="log" id="checkLog" style="margin-top: var(--space-4)"><span class="muted">点击上方按钮查看结果。</span></div>
+        <div class="kv" id="diagnosticsInfo" style="margin-top: var(--space-3)"></div>
+      </div>
+    </section>
+  </main>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/console/app.js"></script>
 </body>
 </html>

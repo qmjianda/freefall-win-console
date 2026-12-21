@@ -221,6 +221,93 @@ def main() -> int:
             console.STATE.keys.pop("OPENROUTER_API_KEY", None)
             code, _, _ = request_raw(base + "/api/quickstart/apply", {"plan": "unknown"}, overview["csrf"])
             check("unknown plan rejected", code == 400)
+
+            # Redesigned UI + custom endpoint / subscription support
+            code, page, _ = request_raw(base + "/", json_body=False)
+            check("new design tokens and custom fields served",
+                  code == 200 and "--primary:" in page and "wizardBaseUrl" in page
+                  and "wizardModel" in page and "view-health" in page)
+            check("key env fallback includes custom vendors",
+                  all(v in console._key_envs() for v in ("deepseek", "openai-compatible", "openai")))
+
+            table_path = Path(tmp) / "tables.toml"
+            table_path.write_text(rich, encoding="utf-8")
+            ok_tbl, _ = console.save_base_urls(
+                {"openai": "https://opencode.ai/zen/v1", "ollama": None}, table_path
+            )
+            tbl = table_path.read_text(encoding="utf-8")
+            check("base_urls table update preserves comments and other tables",
+                  ok_tbl and "# user comment" in tbl and "[keys]" in tbl
+                  and 'openai = "MY_OPENAI_KEY"' in tbl
+                  and 'openai = "https://opencode.ai/zen/v1"' in tbl and "ollama =" not in tbl)
+
+            code, qs, _ = request_raw(base + "/api/quickstart")
+            plan_ids = {p["id"] for p in qs.get("plans", [])}
+            check("DeepSeek, OpenCode and custom plans offered",
+                  code == 200 and {"deepseek", "opencode", "custom"} <= plan_ids
+                  and "defaults" in qs.get("base_urls", {}))
+
+            code, sess, _ = request_raw(
+                base + "/api/session/setup",
+                {"vendor": "deepseek", "key": "sk-deepseek-demo", "base_url": "https://api.deepseek.com/v1"},
+                overview["csrf"],
+            )
+            check("session setup keeps key and endpoint in memory only",
+                  code == 200 and console.STATE.keys.get("DEEPSEEK_API_KEY") == "sk-deepseek-demo"
+                  and console.STATE.child_env().get("FREEFALL_DEEPSEEK_BASE_URL") == "https://api.deepseek.com/v1")
+
+            code, bad_url, _ = request_raw(
+                base + "/api/session/setup",
+                {"vendor": "openai-compatible", "base_url": "http://evil.example/v1"},
+                overview["csrf"],
+            )
+            check("cleartext remote endpoint rejected", code == 400 and "https" in bad_url.get("error", ""))
+            code, bad_url, _ = request_raw(
+                base + "/api/base-url",
+                {"vendor": "openai-compatible", "url": "https://user:pass@example.com/v1"},
+                overview["csrf"],
+            )
+            check("credentials in URL rejected", code == 400 and "账号" in bad_url.get("error", ""))
+            code, bad_url, _ = request_raw(
+                base + "/api/quickstart/apply",
+                {"plan": "custom", "base_url": "https://gateway.example.com/v1", "model": ""},
+                overview["csrf"],
+            )
+            check("custom plan requires model ID", code == 400 and "模型 ID" in bad_url.get("error", ""))
+
+            code, applied, _ = request_raw(
+                base + "/api/quickstart/apply",
+                {"plan": "custom", "key": "sk-custom-only", "base_url": "https://gateway.example.com/v1",
+                 "model": "my-vision-model", "start_brain": False},
+                overview["csrf"],
+            )
+            cfg_txt = (Path(tmp) / "fresh.toml").read_text(encoding="utf-8")
+            custom_cfg = __import__("tomllib").loads(cfg_txt)
+            check("custom plan applies URL and model",
+                  code == 200 and applied.get("provider") == "openai-compatible:my-vision-model"
+                  and custom_cfg.get("base_urls", {}).get("openai-compatible") == "https://gateway.example.com/v1")
+            check("custom key never written to config",
+                  console.STATE.keys.get("OPENAI_COMPATIBLE_API_KEY") == "sk-custom-only"
+                  and "sk-custom-only" not in cfg_txt)
+
+            code, applied, _ = request_raw(
+                base + "/api/quickstart/apply",
+                {"plan": "opencode", "key": "sk-opencode", "base_url": "https://opencode.ai/zen/v1",
+                 "model": "gpt-5.5", "start_brain": False},
+                overview["csrf"],
+            )
+            cfg_txt = (Path(tmp) / "fresh.toml").read_text(encoding="utf-8")
+            check("OpenCode plan applies Zen endpoint",
+                  code == 200 and applied.get("provider") == "openai:gpt-5.5"
+                  and 'openai = "https://opencode.ai/zen/v1"' in cfg_txt)
+
+            code, reset, _ = request_raw(
+                base + "/api/base-url", {"vendor": "openai", "reset": True}, overview["csrf"]
+            )
+            check("endpoint reset restores upstream default",
+                  code == 200 and reset.get("effective") == "https://api.openai.com/v1"
+                  and 'openai = "https://opencode.ai/zen/v1"'
+                  not in (Path(tmp) / "fresh.toml").read_text(encoding="utf-8"))
         finally:
             server.shutdown()
             server.server_close()
