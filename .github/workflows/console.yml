@@ -1,0 +1,42 @@
+# Checks for the Windows configuration console added in this fork.
+# Follows the upstream workflow policy: pinned actions, read-only token,
+# explicit job timeout, no pull_request_target.
+name: Windows Console
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: console-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: console-test-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Pytest (console and Windows config path)
+        run: python -m pytest -q tests/test_windows_console.py tests/test_config_windows_path.py
+      - name: Dependency-free smoke test
+        run: python tools/smoke_test.py
+      - name: Compile check
+        run: python -m compileall -q tools

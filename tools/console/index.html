@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freefall Console for Windows</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --ink: #172033; --muted: #63708a;
+    --line: #dfe5ef; --brand: #0f6cbd; --brand-soft: #eaf3fc;
+    --good: #0a7d43; --good-soft: #e7f6ee; --warn: #9a5b00; --warn-soft: #fff4e2;
+    --bad: #b3261e; --bad-soft: #fdecea; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { background: linear-gradient(120deg, #0b3d75, #1274c8); color: #fff; padding: 22px 28px; }
+  header h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: .2px; }
+  header p { margin: 5px 0 0; opacity: .88; font-size: 12.5px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 24px 48px; }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: -8px 0 16px; }
+  .pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 12px; font-size: 12px; color: var(--muted); }
+  .pill b { color: var(--ink); font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9aa6b8; }
+  .dot.on { background: #1aa35c; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 24px; box-shadow: 0 1px 3px rgba(20,40,80,.05); }
+  .card.wide { grid-column: 1 / -1; }
+  .wizard { margin-bottom: 20px; border-top: 4px solid var(--brand); }
+  .wizard-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; }
+  h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 16px; }
+  .steps { display: flex; gap: 8px; margin: 18px 0 20px; flex-wrap: wrap; }
+  .step-chip { flex: 1; min-width: 150px; padding: 9px 12px; border-radius: 8px; background: #f4f7fb;
+    border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .step-chip b { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center;
+    border-radius: 50%; background: #dde5f0; color: var(--muted); margin-right: 8px; font-size: 12px; }
+  .step-chip.active { background: var(--brand-soft); border-color: var(--brand); color: #123d66; font-weight: 600; }
+  .step-chip.active b { background: var(--brand); color: #fff; }
+  .step-chip.done b { background: var(--good); color: #fff; }
+  .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px,1fr)); gap: 12px; }
+  .plan { border: 1.5px solid var(--line); border-radius: 10px; padding: 15px 16px; cursor: pointer;
+    background: #fcfdff; transition: .15s; }
+  .plan:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .plan.sel { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px rgba(15,108,189,.12); }
+  .plan .title { font-weight: 650; font-size: 14.5px; }
+  .plan .desc { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  .plan .meta { font-size: 11.5px; color: var(--muted); margin-top: 9px; }
+  .tag { display: inline-block; border-radius: 5px; padding: 1px 7px; font-size: 11px; margin-left: 6px; }
+  .tag.good { background: var(--good-soft); color: var(--good); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.brand { background: var(--brand); color: #fff; }
+  .step-pane { display: none; }
+  .step-pane.show { display: block; }
+  .wizard-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 5px; }
+  input, select, textarea, button { font: inherit; }
+  input[type=text], input[type=password], select, textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px;
+    background: #fff; color: var(--ink); outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  textarea { min-height: 64px; resize: vertical; }
+  button { border: 1px solid var(--brand); background: var(--brand); color: #fff; border-radius: 7px;
+    padding: 9px 16px; cursor: pointer; font-weight: 550; }
+  button:hover { filter: brightness(1.07); }
+  button.large { padding: 11px 22px; font-size: 14.5px; }
+  button.ghost { background: #fff; color: var(--brand); }
+  button.quiet { background: #f4f7fb; color: var(--ink); border-color: var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .row.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  summary { cursor: pointer; font-size: 15px; font-weight: 650; padding: 4px 0; }
+  summary span { font-weight: 400; font-size: 12.5px; color: var(--muted); margin-left: 8px; }
+  .advanced { margin-top: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-top: 16px; }
+  .models { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px,1fr)); gap: 10px;
+    max-height: 340px; overflow: auto; margin-top: 10px; }
+  .model { border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; cursor: pointer; background: #fcfdff; }
+  .model:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .model.sel { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
+  .model .name { font-weight: 600; font-size: 13px; word-break: break-all; }
+  .model .meta { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  .apps { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .app { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 7px 11px; border-bottom: 1px solid #eef1f6; font-size: 12.5px; cursor: pointer; }
+  .app:last-child { border-bottom: 0; } .app:hover { background: var(--brand-soft); }
+  .app.sel { background: var(--brand-soft); font-weight: 600; }
+  .app small { color: var(--muted); }
+  .log { background: #111827; color: #d7e2f2; border-radius: 8px; padding: 13px 15px;
+    font: 12px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all;
+    height: 240px; overflow: auto; }
+  .log .muted { color: #7e8da5; }
+  .note { background: var(--brand-soft); border-left: 3px solid var(--brand); border-radius: 5px;
+    padding: 10px 12px; font-size: 12.5px; color: #23425f; margin: 12px 0; }
+  .note.warn { background: var(--warn-soft); border-color: var(--warn); color: #6b4300; }
+  .note.good { background: var(--good-soft); border-color: var(--good); color: #0c5a33; }
+  .secret { display: flex; gap: 8px; align-items: center; }
+  .secret input { flex: 1; }
+  .kv { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .kv code, .note code, .hint code { color: var(--ink); background: #f0f3f8; padding: 1px 5px; border-radius: 4px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #172033; color: #fff;
+    padding: 11px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transform: translateY(8px);
+    transition: .2s; pointer-events: none; z-index: 20; max-width: 420px; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  @media (max-width: 820px) { .grid, .row, .row.three { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Freefall Console · Windows</h1>
+  <p>可视化配置模型、启动与观察 Freefall。所有请求只发往本机 127.0.0.1。</p>
+</header>
+<div class="wrap">
+  <div class="statusbar" id="statusbar"></div>
+  <div id="banner" class="note" style="display:none"></div>
+
+  <!-- 新手三步向导 -->
+  <section class="card wizard" id="wizard">
+    <div class="wizard-head">
+      <div>
+        <h2>3 步上手</h2>
+        <p class="hint" style="margin-bottom:0">不用懂模型参数，选一个方案就能开始。默认使用安全的「只预览、不操作」模式。</p>
+      </div>
+      <button class="ghost" id="quickRecommend">一键用推荐配置</button>
+    </div>
+
+    <div class="steps" id="steps">
+      <div class="step-chip active" data-step="1"><b>1</b>选择使用方式</div>
+      <div class="step-chip" data-step="2"><b>2</b>填密钥 / 检查环境</div>
+      <div class="step-chip" data-step="3"><b>3</b>完成并开始</div>
+    </div>
+
+    <div class="step-pane show" id="step1">
+      <h3>你想怎么使用 Freefall？</h3>
+      <p class="hint">不知道选哪个？直接用第一项「最省事」，后面随时可以在高级设置里改。</p>
+      <div class="plan-grid" id="planGrid"></div>
+    </div>
+
+    <div class="step-pane" id="step2">
+      <h3 id="step2Title">填入密钥</h3>
+      <p class="hint" id="step2Hint"></p>
+      <div id="step2KeyBlock">
+        <div class="actions" style="margin:0 0 10px">
+          <a id="signupLink" href="#" target="_blank" rel="noopener noreferrer">
+            <button type="button" class="quiet">去申请密钥（新窗口打开）</button>
+          </a>
+        </div>
+        <label>把密钥粘贴到这里</label>
+        <div class="secret">
+          <input type="password" id="wizardKey" placeholder="sk-... 粘贴后不会保存到硬盘" autocomplete="off">
+          <button class="ghost" id="wizardTest">测试连接</button>
+        </div>
+        <div class="note" id="wizardTestResult" style="display:none"></div>
+      </div>
+      <div class="note" id="step2Note"></div>
+      <div class="wizard-actions">
+        <button class="quiet" id="backTo1">上一步</button>
+        <button id="toStep3">下一步</button>
+      </div>
+    </div>
+
+    <div class="step-pane" id="step3">
+      <h3>一切就绪，确认后即可开始</h3>
+      <div class="note" id="wizardSummary"></div>
+      <div class="wizard-actions">
+        <button class="quiet" id="backTo2">上一步</button>
+        <button class="large" id="wizardFinish">完成设置并启动</button>
+      </div>
+      <div class="note good" id="wizardDone" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- 高级设置（进阶用户展开） -->
+  <details class="advanced" id="advanced">
+    <summary>高级设置与控制台 <span>模型目录、私有模式应用、任务运行、doctor / replay —— 新手可忽略</span></summary>
+    <div class="grid">
+      <section class="card wide">
+        <h2>1 · 模型与密钥</h2>
+        <p class="hint">从上游公开目录 / 基准中选择 planner（负责规划）与 decider（负责快速判断）。密钥只保存在本页服务进程内存中，不会写入配置文件或磁盘。</p>
+        <div class="row three">
+          <div>
+            <label>Planner · provider:model</label>
+            <input id="provider" list="providerOptions" placeholder="openrouter:anthropic/claude-haiku-5.5">
+            <datalist id="providerOptions"></datalist>
+          </div>
+          <div><label>Decider</label><input id="decider" placeholder="openai:gpt-6-luna / local"></div>
+          <div><label>语音转文字 STT</label><input id="stt" placeholder="whisper-local / openai:gpt-4o-mini-transcribe"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div>
+            <label>模型目录来源</label>
+            <select id="vendor"><option value="openrouter">OpenRouter</option><option value="vercel">Vercel AI Gateway</option></select>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <button class="ghost" id="loadModels">加载模型目录</button>
+            <label style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" id="vision" style="width:auto"> 支持图像</label>
+            <label style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" id="tools" style="width:auto"> 支持工具</label>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div><label>搜索模型</label><input type="text" id="modelSearch" placeholder="输入模型 ID 关键字过滤"></div>
+          <div><label>排序</label><select id="modelSort">
+            <option value="default">目录默认顺序</option>
+            <option value="success">Freefall 成功率优先</option>
+            <option value="safety">安全通过率优先</option>
+          </select></div>
+        </div>
+        <div class="models" id="models"><div class="hint">点击“加载模型目录”查看可用模型；离线时会显示内置的 Freefall 基准模型。</div></div>
+        <div class="row" style="margin-top:16px">
+          <div>
+            <label>API 密钥 · 仅本会话</label>
+            <div class="secret">
+              <select id="keyVendor" style="width:150px"></select>
+              <input type="password" id="keyValue" placeholder="粘贴密钥，不落盘" autocomplete="off">
+              <button class="quiet" id="setKey">设置</button>
+            </div>
+          </div>
+          <div>
+            <label>密钥状态</label>
+            <div class="kv" id="keyStatus">检测中…</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="saveConfig">保存配置</button>
+          <button class="ghost" id="testModel">测试所选模型（可能计费）</button>
+          <button class="ghost" id="exportEnv">复制 .env 模板</button>
+          <button class="quiet" id="refresh">刷新状态</button>
+          <span class="kv" id="configPath"></span>
+        </div>
+        <div class="note" id="configNote" style="display:none"></div>
+      </section>
+
+      <section class="card">
+        <h2>2 · Windows 私有模式应用</h2>
+        <p class="hint">选择要绑定的可执行文件（<code>--private</code>）。只捕获并操作该应用的窗口；终端多标签与系统外壳会被客户端拒绝。</p>
+        <div class="apps" id="apps"><div class="hint" style="padding:11px">加载中…</div></div>
+        <div class="actions"><button class="ghost" id="refreshApps">刷新运行中的应用</button><button class="quiet" id="clearApp">清除选择</button></div>
+        <div class="note" id="appNote">未选择时按全屏捕获运行；dry-run 不会点击或输入任何内容。</div>
+      </section>
+
+      <section class="card">
+        <h2>3 · 大脑与运行</h2>
+        <p class="hint">“大脑”是本地 WebSocket 服务（127.0.0.1:8765）。客户端启动前会等它就绪；按 Esc 两次可随时停止任务。</p>
+        <div class="actions" style="margin-top:0">
+          <button id="startBrain">启动大脑</button>
+          <button class="quiet" id="stopBrain">停止大脑</button>
+          <span class="kv" id="brainNote"></span>
+        </div>
+        <label>任务描述</label>
+        <textarea id="task" placeholder="例如：在这个应用里找到名为 Jev 的联系人"></textarea>
+        <div class="actions" style="margin-top:10px">
+          <select id="mode" style="width:150px"><option value="dry-run">Dry-run（只显示）</option><option value="live">Live（真实操作）</option></select>
+          <button id="run">启动任务</button>
+          <button class="quiet" id="clearLog">清空日志</button>
+        </div>
+        <label>运行输出</label>
+        <div class="log" id="runLog"><span class="muted">尚无任务输出。</span></div>
+        <div class="kv" id="runHistory"></div>
+      </section>
+
+      <section class="card wide">
+        <h2>4 · 健康检查与记录</h2>
+        <p class="hint">直接调用上游 <code>freefall doctor</code> 与 <code>freefall replay</code>，不改动其检查逻辑。</p>
+        <div class="actions" style="margin-top:0">
+          <button class="ghost" id="doctor">运行 doctor</button>
+          <button class="quiet" id="ping">doctor --ping（会发出真实请求，可能产生费用）</button>
+          <button class="quiet" id="replay">查看运行记录</button>
+        </div>
+        <div class="log" id="checkLog" style="margin-top:12px"><span class="muted">点击上方按钮查看结果。</span></div>
+      </section>
+    </div>
+  </details>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/console/app.js"></script>
+</body>
+</html>
